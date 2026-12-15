@@ -131,6 +131,7 @@ git push -u origin main
 | 一天收到两条 | 单条 cron 下不会；手动 Run 过会额外多一条 |
 | HTTP 超时 / 连接失败 | GitHub 托管 runner 在境外，访问 `copilot.tencent.com`、`www.codebuddy.cn`、`wxpusher.zjiecode.com` 属跨境链路，需实测；不稳时改用 **self-hosted runner（国内机器）** 或腾讯云函数 SCF |
 | `skip_check_only` | 勾选了「只验证链路」，未执行签到，符合预期 |
+| 回写 warning：`HTTP 401: Bad credentials` | `SECRETS_ADMIN_TOKEN` 已过期或被 revoke（classic PAT 默认 30/90 天到期）。重发 PAT 并更新该 Secret；工作流已降级为 warning，不会把成功的签到标成失败，但轮换后的令牌会丢失，需尽快更换 |
 | 回写报 `Resource not accessible` | `SECRETS_ADMIN_TOKEN` 权限不足，fine-grained PAT 需授予该仓库 Secrets: Read and write |
 | 定时任务不再触发 | 60 天无活动被 GitHub 停用，手动 Run workflow 或 push 一次恢复 |
 
