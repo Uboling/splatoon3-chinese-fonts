@@ -48,8 +48,10 @@ jobs:
           python scripts/cloud_checkin.py --json $args
 
       - name: 回写轮换后的长效令牌
-        # 刷新成功即可能已轮换令牌；即使签到失败也必须回写，否则旧令牌会失效。
+        # 刷新成功即可能已轮换令牌；即使签到失败也必须尝试回写，否则旧令牌会失效。
+        # 回写只是令牌续期，失败不应把已成功的签到标成失败：这里降级为 warning + 摘要提示。
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.SECRETS_ADMIN_TOKEN }}
         run: |
@@ -59,7 +61,22 @@ jobs:
             exit 0
           fi
           # 从 stdin 读取，令牌值不会出现在命令行或日志中
-          gh secret set WORKBUDDY_REFRESH_TOKEN --repo "${{ github.repository }}" < "$RT_FILE"
+          set +e
+          out=$(gh secret set WORKBUDDY_REFRESH_TOKEN --repo "${{ github.repository }}" < "$RT_FILE" 2>&1)
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning title=令牌回写失败::SECRETS_ADMIN_TOKEN 无效/过期或缺少 Secrets 写权限；签到本身不受影响，但轮换后的长效令牌未写回。"
+            echo "gh error: $out"
+            {
+              echo ""
+              echo "### ⚠️ 令牌回写失败"
+              echo ""
+              echo "SECRETS_ADMIN_TOKEN 无效或已过期（通常是 PAT 到期 / 被 revoke），本次轮换后的长效 refresh_token 未能写回 Secret。"
+              echo "请更新 SECRETS_ADMIN_TOKEN：classic PAT 需 \`repo\` scope；fine-grained PAT 需本仓库 \`Secrets: Read and write\`。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "已回写轮换后的长效令牌"
 
       - name: 清理临时令牌文件
